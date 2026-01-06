@@ -7,6 +7,53 @@ let editingBookmarkId = null;
 let draggedElement = null;
 let draggedBookmarkId = null;
 
+// Debounce timer for search
+let searchDebounceTimer = null;
+
+// Helper function to create bookmark card HTML
+const createBookmarkCardHTML = (bookmark) => {
+  return `<div
+            class="bookmark-card flex flex-col px-4 sm:px-6 gap-3 sm:gap-4 border-2 border-black rounded-2xl py-4"
+            draggable="true"
+            data-id="${bookmark.id}"
+          >
+            <div class="flex justify-between items-start gap-2 sm:gap-3 min-w-0">
+              <h3 class="text-black font-semibold text-base sm:text-lg md:text-xl bookmark-title-container">
+                ${bookmark.title}
+              </h3>
+
+              <span
+                class="badge border-2 border-black px-2 sm:px-3 py-1 text-xs sm:text-sm font-normal whitespace-nowrap flex-shrink-0"
+                >${bookmark.category}</span
+              >
+            </div>
+
+            <a
+              target="_blank"
+              class="text-blue-500 font-medium text-sm sm:text-base md:text-lg hover:underline"
+              href="${bookmark.link}"
+              title="${bookmark.link}"
+              >Go to the website</a
+            >
+            <div class="w-full flex flex-wrap gap-2 sm:gap-3 justify-end mt-auto pt-2">
+              <button
+                onclick=editBookmark('${bookmark.id}')
+                id="btn-edit-${bookmark.id}"
+                class="hover:bg-black hover:text-white border-2 border-black rounded-md px-4 sm:px-6 py-1.5 sm:py-2 font-medium text-sm sm:text-base md:text-lg text-blue-500"
+              >
+                Edit
+              </button>
+              <button
+                onclick=deleteBookmarks('${bookmark.id}')
+                id="btn-delete-${bookmark.id}"
+                class="hover:bg-black hover:text-white border-2 border-black rounded-md px-4 sm:px-6 py-1.5 sm:py-2 font-medium text-sm sm:text-base md:text-lg"
+              >
+                Delete
+              </button>
+            </div>
+          </div>`;
+};
+
 // Reset form and edit mode
 const resetForm = () => {
   document.getElementById("title").value = "";
@@ -105,131 +152,58 @@ const editBookmark = (id) => {
 const displayBookmarks = () => {
   const bookmarksContainer = document.getElementById("bookmarks-container");
 
-  // Clear previous bookmarks before rendering new ones
-  bookmarksContainer.innerHTML = "";
-
   const data = JSON.parse(localStorage.getItem("bookmarksData")) || [];
-  for (let bookmark of data) {
-    bookmarksContainer.innerHTML += `<div
-            class="bookmark-card flex flex-col px-4 sm:px-6 gap-3 sm:gap-4 border-2 border-black rounded-2xl py-4"
-            draggable="true"
-            data-id="${bookmark.id}"
-          >
-            <div class="flex justify-between items-start gap-2 sm:gap-3 min-w-0">
-              <h3 class="text-black font-semibold text-base sm:text-lg md:text-xl bookmark-title-container">
-                ${bookmark.title}
-              </h3>
-
-              <span
-                class="badge border-2 border-black px-2 sm:px-3 py-1 text-xs sm:text-sm font-normal whitespace-nowrap flex-shrink-0"
-                >${bookmark.category}</span
-              >
-            </div>
-
-            <a
-              target="_blank"
-              class="text-blue-500 font-medium text-sm sm:text-base md:text-lg hover:underline"
-              href="${bookmark.link}"
-              title="${bookmark.link}"
-              >Go to the website</a
-            >
-            <div class="w-full flex flex-wrap gap-2 sm:gap-3 justify-end mt-auto pt-2">
-              <button
-                onclick=editBookmark('${bookmark.id}')
-                id="btn-edit-${bookmark.id}"
-                class="hover:bg-black hover:text-white border-2 border-black rounded-md px-4 sm:px-6 py-1.5 sm:py-2 font-medium text-sm sm:text-base md:text-lg text-blue-500"
-              >
-                Edit
-              </button>
-              <button
-                onclick=deleteBookmarks('${bookmark.id}')
-                id="btn-delete-${bookmark.id}"
-                class="hover:bg-black hover:text-white border-2 border-black rounded-md px-4 sm:px-6 py-1.5 sm:py-2 font-medium text-sm sm:text-base md:text-lg"
-              >
-                Delete
-              </button>
-            </div>
-          </div>`;
-  }
   
-  initDragAndDrop();
+  // Build HTML string first, then set innerHTML once (much faster)
+  const htmlString = data.map(bookmark => createBookmarkCardHTML(bookmark)).join('');
+  bookmarksContainer.innerHTML = htmlString;
+  
+  // Event delegation is handled globally, no need to call initDragAndDrop
 };
 
-//search functionality
+//search functionality with debouncing
 const searchBookmarks = () => {
-  const searchInput = document.getElementById("search").value.toLowerCase();
+  // Clear previous timer
+  if (searchDebounceTimer) {
+    clearTimeout(searchDebounceTimer);
+  }
+  
+  // Set new timer (debounce: wait 300ms after user stops typing)
+  searchDebounceTimer = setTimeout(() => {
+    const searchInput = document.getElementById("search").value.toLowerCase();
 
-  // Always get the original data from localStorage
-  const allData = JSON.parse(localStorage.getItem("bookmarksData")) || [];
+    // Always get the original data from localStorage
+    const allData = JSON.parse(localStorage.getItem("bookmarksData")) || [];
 
-  // If the search bar is empty, show all data
-  const filteredData = searchInput
-    ? allData.filter((item) => item.title.toLowerCase().includes(searchInput))
-    : allData;
+    // If the search bar is empty, show all data
+    const filteredData = searchInput
+      ? allData.filter((item) => item.title.toLowerCase().includes(searchInput))
+      : allData;
 
-  displayFilteredBookmarks(filteredData);
+    displayFilteredBookmarks(filteredData);
+  }, 300);
 };
 
 // Function to update the UI without modifying localStorage
 const displayFilteredBookmarks = (data) => {
   const bookmarksContainer = document.getElementById("bookmarks-container");
-  bookmarksContainer.innerHTML = "";
 
   if (data.length === 0) {
+    bookmarksContainer.innerHTML = "";
     document.getElementById("not-found").style.display = "flex";
     return;
   }
 
-
   document.getElementById("not-found").style.display = "none";
-  for (let bookmark of data) {
-    bookmarksContainer.innerHTML += `<div
-            class="bookmark-card flex flex-col px-4 sm:px-6 gap-3 sm:gap-4 border-2 border-black rounded-2xl py-4"
-            draggable="true"
-            data-id="${bookmark.id}"
-          >
-            <div class="flex justify-between items-start gap-2 sm:gap-3 min-w-0">
-              <h3 class="text-black font-semibold text-base sm:text-lg md:text-xl bookmark-title-container">
-                ${bookmark.title}
-              </h3>
-
-              <span
-                class="badge border-2 border-black px-2 sm:px-3 py-1 text-xs sm:text-sm font-normal whitespace-nowrap flex-shrink-0"
-                >${bookmark.category}</span
-              >
-            </div>
-
-            <a
-              target="_blank"
-              class="text-blue-500 font-medium text-sm sm:text-base md:text-lg hover:underline"
-              href="${bookmark.link}"
-              title="${bookmark.link}"
-              >Go to the website</a
-            >
-            <div class="w-full flex flex-wrap gap-2 sm:gap-3 justify-end mt-auto pt-2">
-              <button
-                onclick=editBookmark('${bookmark.id}')
-                id="btn-edit-${bookmark.id}"
-                class="hover:bg-blue-500 hover:text-white border-2 border-blue-500 rounded-md px-4 sm:px-6 py-1.5 sm:py-2 font-medium text-sm sm:text-base md:text-lg text-blue-500"
-              >
-                Edit
-              </button>
-              <button
-                onclick=deleteBookmarks('${bookmark.id}')
-                id="btn-delete-${bookmark.id}"
-                class="hover:bg-black hover:text-white border-2 border-black rounded-md px-4 sm:px-6 py-1.5 sm:py-2 font-medium text-sm sm:text-base md:text-lg"
-              >
-                Delete
-              </button>
-            </div>
-          </div>`;
-  }
   
-  initDragAndDrop();
+  // Build HTML string first, then set innerHTML once (much faster)
+  const htmlString = data.map(bookmark => createBookmarkCardHTML(bookmark)).join('');
+  bookmarksContainer.innerHTML = htmlString;
+  
+  // Event delegation is handled globally, no need to call initDragAndDrop
 };
 
-// Call searchBookmarks on every input change
-document.getElementById("search").addEventListener("input", searchBookmarks);
+// Search event listener will be attached in DOMContentLoaded
 
 // delete bookmark card when delete button is clicked
 const deleteBookmarks = (id) => {
@@ -374,93 +348,108 @@ const reorderBookmarks = (draggedId, targetId) => {
   localStorage.setItem("bookmarksData", JSON.stringify(data));
 };
 
-// Initialize drag and drop functionality
+// Initialize drag and drop functionality using event delegation
+// This is much more efficient - one set of listeners on the container instead of per-card
 const initDragAndDrop = () => {
-  const bookmarkCards = document.querySelectorAll('.bookmark-card');
+  const bookmarksContainer = document.getElementById("bookmarks-container");
   
-  bookmarkCards.forEach(card => {
-    // Prevent drag when clicking on buttons or links
-    const buttons = card.querySelectorAll('button');
-    const links = card.querySelectorAll('a');
+  // Use event delegation - attach listeners to container, not individual cards
+  // This way we don't need to re-attach listeners every time cards are rendered
+  
+  // Prevent drag when clicking on buttons or links
+  bookmarksContainer.addEventListener('mousedown', (e) => {
+    if (e.target.tagName === 'BUTTON' || e.target.tagName === 'A' || e.target.closest('button') || e.target.closest('a')) {
+      e.stopPropagation();
+    }
+  });
+  
+  // Drag start
+  bookmarksContainer.addEventListener('dragstart', (e) => {
+    const card = e.target.closest('.bookmark-card');
+    if (!card) return;
     
-    [...buttons, ...links].forEach(element => {
-      element.addEventListener('mousedown', (e) => {
-        e.stopPropagation();
-      });
-      
-      element.addEventListener('dragstart', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-      });
-    });
-    
-    // Drag start
-    card.addEventListener('dragstart', (e) => {
-      // Only allow drag if not clicking on button or link
-      if (e.target.tagName === 'BUTTON' || e.target.tagName === 'A' || e.target.closest('button') || e.target.closest('a')) {
-        e.preventDefault();
-        return;
-      }
-      
-      draggedElement = card;
-      draggedBookmarkId = card.getAttribute('data-id');
-      card.classList.add('dragging');
-      e.dataTransfer.effectAllowed = 'move';
-      e.dataTransfer.setData('text/html', card.innerHTML);
-    });
-    
-    // Drag end
-    card.addEventListener('dragend', (e) => {
-      card.classList.remove('dragging');
-      // Remove drag-over class from all cards
-      bookmarkCards.forEach(c => c.classList.remove('drag-over'));
-      draggedElement = null;
-      draggedBookmarkId = null;
-    });
-    
-    // Drag over
-    card.addEventListener('dragover', (e) => {
+    // Only allow drag if not clicking on button or link
+    if (e.target.tagName === 'BUTTON' || e.target.tagName === 'A' || e.target.closest('button') || e.target.closest('a')) {
       e.preventDefault();
-      e.dataTransfer.dropEffect = 'move';
-      
-      if (draggedElement && draggedElement !== card) {
-        card.classList.add('drag-over');
-      }
-    });
+      return;
+    }
     
-    // Drag enter
-    card.addEventListener('dragenter', (e) => {
-      e.preventDefault();
-      if (draggedElement && draggedElement !== card) {
-        card.classList.add('drag-over');
-      }
-    });
+    draggedElement = card;
+    draggedBookmarkId = card.getAttribute('data-id');
+    card.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/html', card.innerHTML);
+  });
+  
+  // Drag end
+  bookmarksContainer.addEventListener('dragend', (e) => {
+    const card = e.target.closest('.bookmark-card');
+    if (!card) return;
     
-    // Drag leave
-    card.addEventListener('dragleave', (e) => {
+    card.classList.remove('dragging');
+    // Remove drag-over class from all cards
+    document.querySelectorAll('.bookmark-card').forEach(c => c.classList.remove('drag-over'));
+    draggedElement = null;
+    draggedBookmarkId = null;
+  });
+  
+  // Drag over
+  bookmarksContainer.addEventListener('dragover', (e) => {
+    const card = e.target.closest('.bookmark-card');
+    if (!card) return;
+    
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    
+    if (draggedElement && draggedElement !== card) {
+      card.classList.add('drag-over');
+    }
+  });
+  
+  // Drag enter
+  bookmarksContainer.addEventListener('dragenter', (e) => {
+    const card = e.target.closest('.bookmark-card');
+    if (!card) return;
+    
+    e.preventDefault();
+    if (draggedElement && draggedElement !== card) {
+      card.classList.add('drag-over');
+    }
+  });
+  
+  // Drag leave
+  bookmarksContainer.addEventListener('dragleave', (e) => {
+    const card = e.target.closest('.bookmark-card');
+    if (!card) return;
+    
+    // Only remove drag-over if we're actually leaving the card (not just moving to a child)
+    if (!card.contains(e.relatedTarget)) {
       card.classList.remove('drag-over');
-    });
+    }
+  });
+  
+  // Drop
+  bookmarksContainer.addEventListener('drop', (e) => {
+    const card = e.target.closest('.bookmark-card');
+    if (!card) return;
     
-    // Drop
-    card.addEventListener('drop', (e) => {
-      e.preventDefault();
-      card.classList.remove('drag-over');
+    e.preventDefault();
+    card.classList.remove('drag-over');
+    
+    if (draggedElement && draggedElement !== card && draggedBookmarkId) {
+      const targetBookmarkId = card.getAttribute('data-id');
       
-      if (draggedElement && draggedElement !== card && draggedBookmarkId) {
-        const targetBookmarkId = card.getAttribute('data-id');
-        
-        // Reorder in localStorage
-        reorderBookmarks(draggedBookmarkId, targetBookmarkId);
-        
-        // Refresh display based on search state
-        const searchInput = document.getElementById("search").value;
-        if (searchInput) {
-          searchBookmarks();
-        } else {
-          displayBookmarks();
-        }
+      // Reorder in localStorage
+      reorderBookmarks(draggedBookmarkId, targetBookmarkId);
+      
+      // Refresh display based on search state
+      const searchInput = document.getElementById("search").value;
+      if (searchInput) {
+        searchBookmarks();
+      } else {
+        displayBookmarks();
       }
-    });
+    }
   });
 };
 
@@ -470,5 +459,12 @@ window.searchBookmarks = searchBookmarks;
 window.editBookmark = editBookmark;
 window.handleFileImport = handleFileImport;
 
-// Call displayBookmarks when the page loads
-document.addEventListener("DOMContentLoaded", displayBookmarks);
+// Initialize drag and drop once when page loads (event delegation)
+// This only needs to be called once since we use event delegation
+document.addEventListener("DOMContentLoaded", () => {
+  initDragAndDrop();
+  displayBookmarks();
+  
+  // Attach search event listener
+  document.getElementById("search").addEventListener("input", searchBookmarks);
+});
